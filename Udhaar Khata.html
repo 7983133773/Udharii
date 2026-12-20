@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<title>Udhaar Khata</title>
+<meta name="claude:search" content="Udhaar Khata is a simple credit ledger app for kirana and small shops in India. A shopkeeper adds customers, records udhaar and payments received, sees total baaki and this month's collection, and sends a WhatsApp reminder. It looks like a ruled green khata book. Similar to Khatabook.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;800&display=swap">
+<style>
+:root{--paper:#e9f0e1;--card:#f7faf3;--ink:#16254a;--line:#b9cdb0;--red:#b3261e;--green:#1e7a46;--mute:#5d6b5a;--btn:#16254a;--btnt:#f7faf3;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--paper:#121a14;--card:#1a251d;--ink:#e3ecf7;--line:#2f4235;--red:#ff8a80;--green:#6fd39a;--mute:#9fb0a2;--btn:#e3ecf7;--btnt:#121a14}}
+:root[data-theme="dark"]{color-scheme:dark;--paper:#121a14;--card:#1a251d;--ink:#e3ecf7;--line:#2f4235;--red:#ff8a80;--green:#6fd39a;--mute:#9fb0a2;--btn:#e3ecf7;--btnt:#121a14}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:"Mukta",system-ui,"Segoe UI",sans-serif;font-size:17px;line-height:1.45;background-image:repeating-linear-gradient(transparent 0 31px,var(--line) 31px 32px)}
+main{max-width:560px;margin:0 auto;padding:16px 14px 80px}
+h1{font-size:30px;font-weight:800;margin:6px 0 2px;letter-spacing:-.5px}
+.sub{color:var(--mute);margin:0 0 14px}
+.sum{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.box{background:var(--card);border:2px solid var(--ink);border-radius:4px;padding:10px 12px}
+.box small{display:block;color:var(--mute)}
+.box b{font-size:28px;font-weight:800}
+.red{color:var(--red)}.green{color:var(--green)}
+input{font:inherit;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:4px;padding:10px;width:100%}
+input:focus-visible,button:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+.row{display:flex;gap:8px;margin-bottom:8px}
+button,.btn{font:inherit;font-weight:600;background:var(--btn);color:var(--btnt);border:0;border-radius:4px;padding:10px 14px;cursor:pointer;text-decoration:none;display:inline-block;text-align:center}
+button.g{background:var(--green);color:#fff}button.r{background:var(--red);color:#fff}
+button.ghost{background:transparent;color:var(--ink);border:2px solid var(--line)}
+details.c{background:var(--card);border:2px solid var(--ink);border-radius:4px;margin-bottom:10px}
+summary{display:flex;justify-content:space-between;align-items:center;padding:12px;cursor:pointer;list-style:none;font-weight:600}
+summary::-webkit-details-marker{display:none}
+summary span.amt{font-size:20px;font-weight:800}
+.body{padding:0 12px 12px;border-top:2px dashed var(--line)}
+.hist{margin:10px 0;max-height:190px;overflow-y:auto}
+.h{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid var(--line);font-size:15px}
+.h small{color:var(--mute)}
+.empty{color:var(--mute);text-align:center;padding:24px 8px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.acts>*{flex:1}
+@media (prefers-reduced-motion:no-preference){button:active{transform:scale(.97)}}
+</style>
+</head>
+<body>
+<main>
+<h1>Udhaar Khata</h1>
+<p class="sub">Kis ka kitna baaki hai, ek nazar mein.</p>
+<div class="sum">
+ <div class="box"><small>Total baaki</small><b class="red" id="tot">₹0</b></div>
+ <div class="box"><small>Is mahine wasool</small><b class="green" id="mon">₹0</b></div>
+</div>
+<div class="row"><input id="q" placeholder="Naam dhundo" aria-label="Naam dhundo"></div>
+<details class="c" id="addbox"><summary>＋ Naya grahak jodo</summary>
+ <div class="body"><div class="row" style="margin-top:10px"><input id="nn" placeholder="Naam"></div>
+ <div class="row"><input id="np" placeholder="WhatsApp number (10 digit)" inputmode="numeric"></div>
+ <button id="addc" style="width:100%">Grahak save karo</button></div>
+</details>
+<div id="list"></div>
+<p class="sub" style="text-align:center;margin-top:20px">Data sirf aapke phone mein save hota hai.</p>
+</main>
+<script>
+var K="udhaar-khata-v1",D=[];
+try{D=JSON.parse(localStorage.getItem(K)||"[]")}catch(e){D=[]}
+function save(){try{localStorage.setItem(K,JSON.stringify(D))}catch(e){}}
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function inr(n){return "₹"+Math.abs(n).toLocaleString("en-IN")}
+function bal(c){return c.e.reduce(function(a,x){return a+x.a},0)}
+var openId=null;
+function render(){
+ var q=$("q").value.toLowerCase(),now=new Date(),tot=0,mon=0;
+ D.forEach(function(c){var b=bal(c);if(b>0)tot+=b;c.e.forEach(function(x){var d=new Date(x.t);if(x.a<0&&d.getMonth()==now.getMonth()&&d.getFullYear()==now.getFullYear())mon-=x.a})});
+ $("tot").textContent=inr(tot);$("mon").textContent=inr(mon);
+ var L=D.filter(function(c){return c.n.toLowerCase().indexOf(q)>-1}).sort(function(a,b){return bal(b)-bal(a)});
+ if(!L.length){$("list").innerHTML='<div class="empty">'+(D.length?"Koi grahak nahi mila.":"Abhi koi grahak nahi. Upar \"Naya grahak jodo\" dabao.")+'</div>';return}
+ $("list").innerHTML=L.map(function(c){
+  var b=bal(c),cls=b>0?"red":"green",txt=b>0?inr(b)+" baaki":(b<0?inr(b)+" advance":"Hisaab saaf");
+  var h=c.e.slice().reverse().map(function(x){return '<div class="h"><span>'+(x.a>0?"Udhaar":"Mila")+(x.o?' <small>'+esc(x.o)+'</small>':'')+'<br><small>'+new Date(x.t).toLocaleDateString("en-IN")+'</small></span><b class="'+(x.a>0?"red":"green")+'">'+inr(x.a)+'</b></div>'}).join("")||'<div class="empty">Abhi koi entry nahi.</div>';
+  var wa="";
+  if(b>0&&c.p){var m="Namaste "+c.n+" ji, aapka "+inr(b)+" udhaar baaki hai. Jab suvidha ho, kripya de dijiye. Dhanyavaad.";wa='<a class="btn" style="background:#1e7a46;color:#fff" target="_blank" rel="noopener" href="https://wa.me/91'+c.p+'?text='+encodeURIComponent(m)+'">WhatsApp yaad dilao</a>'}
+  return '<details class="c" data-id="'+c.i+'"'+(openId===c.i?" open":"")+'><summary><span>'+esc(c.n)+'</span><span class="amt '+cls+'">'+txt+'</span></summary><div class="body">'+
+   '<div class="row" style="margin-top:10px"><input inputmode="numeric" placeholder="Rakam ₹" id="a'+c.i+'"><input placeholder="Kya liya (optional)" id="o'+c.i+'"></div>'+
+   '<div class="acts"><button class="r" data-act="u" data-id="'+c.i+'">Udhaar diya</button><button class="g" data-act="j" data-id="'+c.i+'">Paisa mila</button></div>'+
+   '<div class="hist">'+h+'</div><div class="acts">'+wa+'<button class="ghost" data-act="d" data-id="'+c.i+'">Grahak hatao</button></div></div></details>'}).join("")}
+$("addc").onclick=function(){var n=$("nn").value.trim(),p=$("np").value.replace(/\D/g,"").slice(-10);
+ if(!n){$("nn").focus();return}
+ D.push({i:Date.now()+"",n:n,p:p,e:[]});save();$("nn").value="";$("np").value="";$("addbox").open=false;render()};
+$("q").oninput=render;
+$("list").addEventListener("click",function(ev){var b=ev.target.closest("button[data-act]");if(!b)return;
+ var id=b.dataset.id,c=D.filter(function(x){return x.i===id})[0],act=b.dataset.act;
+ if(act==="d"){if(b.dataset.sure){D=D.filter(function(x){return x.i!==id});save();render()}else{b.dataset.sure=1;b.textContent="Pakka hatao?"}return}
+ var a=parseFloat($("a"+id).value);if(!(a>0)){$("a"+id).focus();return}
+ c.e.push({t:Date.now(),a:act==="u"?a:-a,o:$("o"+id).value.trim()});openId=id;save();render()});
+$("list").addEventListener("toggle",function(ev){var d=ev.target;if(d.open)openId=d.dataset.id},true);
+render();
+</script>
+</body>
+</html>
